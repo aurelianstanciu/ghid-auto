@@ -10,18 +10,20 @@ exports.handler = async function(event) {
       return { statusCode: 400, body: JSON.stringify({ error: { message: "Lipsește cheia API" } }) };
     }
 
-    const headers = { "Content-Type": "application/json" };
-    if (apiKey.startsWith("AQ.")) {
-      headers["Authorization"] = `Bearer ${apiKey}`;
-    } else {
-      headers["x-goog-api-key"] = apiKey;
-    }
+    const url = apiKey.startsWith("AQ.")
+      ? `https://googleapis.com{encodeURIComponent(apiKey)}`
+      : `https://googleapis.com{encodeURIComponent(apiKey)}`;
 
-    const response = await fetch("https://googleapis.com", {
+    const response = await fetch(url, {
       method: "POST",
-      headers: headers,
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: prompt }]
+          }
+        ]
       })
     });
 

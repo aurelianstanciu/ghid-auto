@@ -10,7 +10,8 @@ exports.handler = async function(event) {
       return { statusCode: 400, body: JSON.stringify({ error: { message: "Lipsește cheia API" } }) };
     }
 
-    const url = apiKey.startsWith("AQ.")
+    const isVertexExpress = apiKey.startsWith("AQ.");
+    const url = isVertexExpress
       ? `https://googleapis.com{encodeURIComponent(apiKey)}`
       : `https://googleapis.com{encodeURIComponent(apiKey)}`;
 

@@ -10,14 +10,16 @@ exports.handler = async function(event) {
       return { statusCode: 400, body: JSON.stringify({ error: { message: "Lipsește cheia API" } }) };
     }
 
-    const isVertexExpress = apiKey.startsWith("AQ.");
-    const url = isVertexExpress
-      ? `https://googleapis.com{encodeURIComponent(apiKey)}`
-      : `https://googleapis.com{encodeURIComponent(apiKey)}`;
+    const url = apiKey.startsWith("AQ.")
+      ? "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent"
+      : "https://googleapis.com";
 
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
       body: JSON.stringify({
         contents: [
           {

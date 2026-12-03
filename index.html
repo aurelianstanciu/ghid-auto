@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ghid Auto AI - Gemini</title>
+  <meta name="theme-color" content="#121212">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #121212;
+      color: #ffffff;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    h1 { font-size: 1.5rem; color: #4ade80; margin-bottom: 5px; }
+    .status { font-size: 0.9rem; color: #a1a1aa; margin-bottom: 15px; }
+    .card {
+      background: #1e1e24;
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 450px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      margin-bottom: 15px;
+      box-sizing: border-box;
+    }
+    .city-name { font-size: 1.8rem; font-weight: bold; margin: 8px 0; color: #38bdf8; }
+    .county-name { font-size: 0.9rem; color: #94a3b8; margin-bottom: 12px; }
+    .info-text { font-size: 1.1rem; line-height: 1.5; color: #e4e4e7; text-align: left; }
+    button {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      padding: 15px 25px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: 12px;
+      cursor: pointer;
+      width: 100%;
+      max-width: 450px;
+      margin-bottom: 12px;
+    }
+    button.active { background-color: #dc2626; }
+    button.secondary { background-color: #3f3f46; font-size: 0.95rem; padding: 12px; }
+    .api-box {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 450px;
+      margin-bottom: 15px;
+    }
+    input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #3f3f46;
+      background: #1e1e24;
+      color: white;
+      font-size: 0.95rem;
+    }
+    .save-btn {
+      width: auto;
+      padding: 12px 18px;
+      margin-bottom: 0;
+      background-color: #16a34a;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>✨ Ghid Auto cu Gemini</h1>
+  <div class="status" id="status">Pregătit de drum</div>
+
+  <div class="api-box" id="apiSetup">
+    <input type="password" id="apiKeyInput" placeholder="Lipește cheia Gemini API aici...">
+    <button class="save-btn" onclick="saveApiKey()">Salvează</button>
+  </div>
+
+  <button id="toggleBtn" onclick="toggleTracking()">▶️ Pornește Ghidul GPS</button>
+
+  <div class="card">
+    <div style="font-size: 0.8rem; color: #a1a1aa; letter-spacing: 1px;">LOCALITATE CURENTĂ</div>
+    <div class="city-name" id="cityName">—</div>
+    <div class="county-name" id="countyName"></div>
+    <div class="info-text" id="cityInfo">Introdu cheia API de mai sus, apoi pornește ghidul sau apasă pe simulare.</div>
+  </div>
+
+  <button class="secondary" onclick="repeatSpeech()">🔊 Repetă povestea</button>
+  <button class="secondary" onclick="simulateDrive()">🧪 Simulează traseu (Test acasă)</button>
+
+  <script>
+    let watchId = null;
+    let currentLocationKey = "";
+    let currentSummary = "";
+    let isTracking = false;
+    let simIndex = 0;
+
+    const simLocations = [
+      { city: "Otopeni", county: "Ilfov" },
+      { city: "Sinaia", county: "Prahova" },
+      { city: "Râșnov", county: "Brașov" },
+      { city: "Sighișoara", county: "Mureș" },
+      { city: "Turda", county: "Cluj" }
+    ];
+
+    window.onload = () => {
+      const savedKey = localStorage.getItem("gemini_api_key");
+      if (savedKey) {
+        document.getElementById("apiKeyInput").value = savedKey;
+        document.getElementById("status").textContent = "Cheie Gemini activă ✅";
+      }
+    };
+
+    function saveApiKey() {
+      const key = document.getElementById("apiKeyInput").value.trim();
+      if (!key) {
+        alert("Te rog introdu o cheie API validă.");
+        return;
+      }
+      localStorage.setItem("gemini_api_key", key);
+      document.getElementById("status").textContent = "Cheie Gemini salvată ✅";
+      alert("Cheia a fost salvată!");
+    }
+
+    function toggleTracking() {
+      const apiKey = localStorage.getItem("gemini_api_key");
+      if (!apiKey) {
+        alert("Introdu și salvează mai întâi cheia ta Gemini API!");
+        return;
+      }
+
+      const btn = document.getElementById('toggleBtn');
+      if (!isTracking) {
+        if (!("geolocation" in navigator)) {
+          alert("Telefonul tău nu suportă GPS.");
+          return;
+        }
+        isTracking = true;
+        btn.textContent = "⏹️ Oprește Ghidul";
+        btn.classList.add("active");
+        document.getElementById('status').textContent = "Caut semnal GPS...";
+        
+        if ('wakeLock' in navigator) {
+          navigator.wakeLock.request('screen').catch(() => {});
+        }
+
+        watchId = navigator.geolocation.watchPosition(onPositionUpdate, onPositionError, {
+          enableHighAccuracy: true,
+          maximumAge: 10000,
+          timeout: 15000
+        });
+      } else {
+        isTracking = false;
+        btn.textContent = "▶️ Pornește Ghidul GPS";
+        btn.classList.remove("active");
+        document.getElementById('status').textContent = "Oprit";
+        if (watchId) navigator.geolocation.clearWatch(watchId);
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function onPositionError(err) {
+      document.getElementById('status').textContent = "Eroare GPS: " + err.message;
+    }
+
+    async function onPositionUpdate(position) {
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      document.getElementById('status').textContent = `GPS activ (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+
+      try {
+        const res = await fetch(`https://openstreetmap.org{lat}&lon=${lon}&zoom=12&accept-language=ro`);
+        const data = await res.json();
+        const addr = data.address || {};
+        const detectedCity = addr.city || addr.town || addr.village || addr.municipality;
+        const detectedCounty = addr.county || "";
+
+        const locationKey = `${detectedCity}-${detectedCounty}`;
+        if (detectedCity && locationKey !== currentLocationKey) {
+          processNewLocation(detectedCity, detectedCounty);
+        }
+      } catch (e) {
+        console.error("Eroare GPS/Hartă:", e);
+      }
+    }
+
+    async function processNewLocation(city, county) {
+      currentLocationKey = `${city}-${county}`;
+      document.getElementById('cityName').textContent = city;
+      document.getElementById('countyName').textContent = county ? `Județul ${county}` : "";
+      document.getElementById('cityInfo').textContent = "✨ Gemini pregătește curiozitățile...";
+
+      const apiKey = localStorage.getItem("gemini_api_key");
+      const locationText = county ? `${city}, județul ${county}, România` : `${city}, România`;
+
+      const prompt = `Ești un ghid turistic audio prietenos pentru un șofer care tocmai trece cu mașina prin ${locationText}. Spune-i 2 curiozități scurte, interesante, istorice sau mai puțin știute despre această localitate. Răspunde în limba română, într-un stil natural, cursiv, fără liste cu liniuțe, fără asteriscuri sau formatări speciale, în maximum 60 de cuvinte, ca să fie ușor de ascultat la volan.`;
+
+      try {
+        const response = await fetch("/.netlify/functions/gemini", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, apiKey })
+        });
+
+        const data = await response.json();
+        if (data.error) {
+          throw new Error(data.error.message);
+        }
+
+        const aiText = data.candidates[0].content.parts[0].text.trim();
+        currentSummary = aiText;
+        document.getElementById('cityInfo').textContent = currentSummary;
+        speakText(`Ai intrat în ${city}. ${currentSummary}`);
+
+      } catch (e) {
+        currentSummary = `Nu am putut obține detalii de la Gemini: ${e.message}`;
+        document.getElementById('cityInfo').textContent = currentSummary;
+      }
+    }
+
+    function speakText(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ro-RO';
+        utterance.rate = 1.0;
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+
+    function repeatSpeech() {
+      if (currentSummary) {
+        speakText(currentSummary);
+      } else {
+        alert("Nu există încă nicio poveste de repetat.");
+      }
+    }
+
+    function simulateDrive() {
+      const apiKey = localStorage.getItem("gemini_api_key");
+      if (!apiKey) {
+        alert("Introdu și salvează mai întâi cheia ta Gemini API!");
+        return;
+      }
+      const loc = simLocations[simIndex];
+      simIndex = (simIndex + 1) % simLocations.length;
+      document.getElementById('status').textContent = "Mod simulare activ 🧪";
+      processNewLocation(loc.city, loc.county);
+    }
+  </script>
+</body>
+</html>

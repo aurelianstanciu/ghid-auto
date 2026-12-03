@@ -9,7 +9,8 @@ exports.handler = async function(event) {
     if (!apiKey) {
       return { statusCode: 400, body: JSON.stringify({ error: { message: "Lipsește cheia API" } }) };
     }
-
+    const url = "https://googleapis.com";
+    
     const url = apiKey.startsWith("AQ.")
       ? "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent"
       : "https://googleapis.com";

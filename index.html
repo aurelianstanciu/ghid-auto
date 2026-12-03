@@ -213,9 +213,13 @@
           throw new Error(data.error.message);
         }
 
+                if (!data.candidates || !data.candidates[0]) {
+          throw new Error("Răspuns neașteptat: " + JSON.stringify(data));
+        }
         const aiText = data.candidates[0].content.parts[0].text.trim();
         currentSummary = aiText;
         document.getElementById('cityInfo').textContent = currentSummary;
+
         speakText(`Ai intrat în ${city}. ${currentSummary}`);
 
       } catch (e) {
